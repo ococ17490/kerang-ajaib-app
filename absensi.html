@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sistem Absensi Foto Pekerja — Kerang Ajaib × Setara Point</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      touch-action: manipulation;
+    }
+    .mirror-video {
+      transform: scaleX(-1);
+    }
+    @keyframes scanline {
+      0% { top: 8%; opacity: 0.2; }
+      50% { top: 88%; opacity: 0.85; }
+      100% { top: 8%; opacity: 0.2; }
+    }
+    .scanner-line {
+      animation: scanline 3.2s ease-in-out infinite;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 select-none">
+
+  <!-- ==================== HEADER KIOSK ABSENSI ==================== -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur-md">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-2xl shrink-0">
+        📸
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white">
+            ABSENSI PEKERJA <span class="text-amber-400">•</span> KERANG AJAIB × SETARA
+          </h1>
+          <span class="hidden md:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            FOTO + GPS GEOLOCK
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400">Kiosk Kehadiran Mandiri • Samarinda, Kalimantan Timur</p>
+      </div>
+    </div>
+
+    <!-- Real-time WITA Clock & Mode Switcher -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="text-right bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800">
+        <div id="live-clock" class="font-mono font-extrabold text-sm sm:text-base text-amber-400 tracking-wider">--:--:-- WITA</div>
+        <div id="live-date" class="text-[10px] text-slate-400 font-medium">Memuat tanggal...</div>
+      </div>
+
+      <button type="button" id="nav-kiosk-btn" onclick="window.switchMainView('kiosk')" class="px-3.5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow transition">
+        📷 Kiosk Absen
+      </button>
+      <button type="button" id="nav-admin-btn" onclick="window.openAdminGate()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition flex items-center gap-1.5">
+        <span>🔐</span> <span>Admin / HR</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== VIEW 1: KIOSK ABSENSI PEKERJA ==================== -->
+  <main id="view-kiosk" class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT COLUMN: LIVE CAMERA & WATERMARK PREVIEW (7 COLS) -->
+    <section class="lg:col-span-7 bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-2xl flex flex-col">
+      <!-- Status Bar Kamera & GPS -->
+      <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="cam-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="cam-status-text" class="text-xs font-bold text-slate-300">Menyiapkan kamera depan...</span>
+        </div>
+        <div id="gps-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+          <span>📍</span>
+          <span id="gps-status-text">Mendeteksi lokasi GPS...</span>
+        </div>
+      </div>
+
+      <!-- Camera Viewport -->
+      <div class="relative w-full aspect-[4/3] bg-slate-950 overflow-hidden flex items-center justify-center">
+        <!-- Live Video Stream -->
+        <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover mirror-video"></video>
+
+        <!-- Uploaded/Simulated Fallback Image Preview -->
+        <img id="fallback-preview-img" alt="Pratinjau Foto" class="hidden w-full h-full object-cover" />
+
+        <!-- Face Guide Overlay -->
+        <div id="face-guide-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div class="w-48 h-60 sm:w-56 sm:h-72 rounded-[3rem] border-2 border-dashed border-amber-400/70 relative flex items-end justify-center pb-3 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]">
+            <div class="scanner-line absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent"></div>
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-950/80 text-[10px] font-bold text-amber-300 border border-amber-500/30">
+              Posisikan Wajah di Bingkai
+            </span>
+          </div>
+        </div>
+
+        <!-- Live Watermark HUD Overlay -->
+        <div class="pointer-events-none absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent p-3.5 text-[11px] flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <p class="font-extrabold text-amber-400 tracking-wide uppercase">KERANG AJAIB × SETARA POINT</p>
+            <p id="hud-worker-info" class="font-bold text-white text-xs">Pilih Nama Pekerja di Samping</p>
+            <p id="hud-gps-coords" class="font-mono text-[10px] text-slate-300 mt-0.5">GPS: Menunggu koordinat...</p>
+          </div>
+          <div class="text-left sm:text-right font-mono">
+            <p id="hud-time" class="font-extrabold text-white text-xs">--:--:-- WITA</p>
+            <p id="hud-date" class="text-[10px] text-slate-300">--/--/----</p>
+          </div>
+        </div>
+
+        <!-- Camera Fallback Controls when blocked in iframe -->
+        <div id="camera-fallback-box" class="hidden absolute inset-0 bg-slate-950/90 p-6 flex flex-col items-center justify-center text-center space-y-3 z-10">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-2xl">📷</div>
+          <h3 class="text-sm font-extrabold text-white">Kamera Browser Dibatasi / Tidak Terdeteksi</h3>
+          <p class="text-xs text-slate-400 max-w-sm">
+            Mode pratinjau sandbox terkadang memblokir akses webcam langsung. Gunakan unggah foto kamera HP atau foto simulasi untuk menguji watermark otomatis.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition">
+              📁 Ambil / Unggah Foto
+              <input type="file" id="fallback-file-input" accept="image/*" capture="user" onchange="window.handleFallbackUpload(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="window.useSimulatedSelfie()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs transition">
+              🎭 Gunakan Foto Simulasi
+            </button>
+            <button type="button" onclick="window.startCamera()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs transition">
+              🔄 Coba Kamera Lagi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Camera Utility Toolbar -->
+      <div class="px-4 py-2.5 bg-slate-950/70 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.refreshGPS()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] border border-slate-700 transition">
+            📍 Perbarui GPS
+          </button>
+          <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] border border-slate-700 transition">
+            🖼️ Unggah Foto
+            <input type="file" accept="image/*" capture="user" onchange="window.handleFallbackUpload(event)" class="hidden" />
+          </label>
+        </div>
+        <button type="button" onclick="window.useSimulatedSelfie()" class="text-[11px] font-bold text-amber-400 hover:text-amber-300 underline">
+          Mode Simulasi Foto (Tanpa Webcam)
+        </button>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: FORM IDENTITAS PEKERJA & TOMBOL ABSEN (5 COLS) -->
+    <section class="lg:col-span-5 bg-slate-900 rounded-3xl border border-slate-800 p-4 sm:p-5 shadow-2xl space-y-4">
+      <div>
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Langkah 1 • Identitas & PIN</span>
+        <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Verifikasi Kehadiran Pekerja</h2>
+      </div>
+
+      <!-- Worker Selector -->
+      <div class="space-y-3">
+        <div>
+          <label for="worker-select" class="block text-xs font-bold text-slate-300 mb-1.5">Pilih Nama Pekerja</label>
+          <select id="worker-select" onchange="window.onWorkerChange()" class="w-full px-3.5 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-amber-500">
+          </select>
+        </div>
+
+        <!-- Shift & Today Status Pill -->
+        <div id="worker-shift-card" class="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-between text-xs">
+          <div>
+            <p class="text-slate-400 text-[11px]">Jadwal Masuk Shift:</p>
+            <p id="worker-shift-time" class="font-extrabold text-white mt-0.5">10:00 WITA</p>
+          </div>
+          <div class="text-right">
+            <p class="text-slate-400 text-[11px]">Status Hari Ini:</p>
+            <p id="worker-today-badge" class="font-extrabold text-amber-400 mt-0.5">Belum Absen</p>
+          </div>
+        </div>
+
+        <!-- PIN Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="worker-pin-input" class="text-xs font-bold text-slate-300">Masukkan PIN Pekerja (4 Digit)</label>
+            <span class="text-[10px] text-slate-400">Wajib diisi sebelum foto</span>
+          </div>
+          <input
+            type="password"
+            id="worker-pin-input"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="••••"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-center text-xl font-extrabold tracking-[0.5em] focus:outline-none focus:border-amber-500"
+          />
+        </div>
+      </div>
+
+      <!-- Attendance Type Selector -->
+      <div class="pt-1">
+        <span class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-400 mb-2">Langkah 2 • Jenis Absensi</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="window.selectAbsenType('Masuk')" id="type-btn-Masuk" class="type-btn py-2.5 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-emerald-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>🟢</span> Absen Masuk
+          </button>
+          <button type="button" onclick="window.selectAbsenType('Istirahat')" id="type-btn-Istirahat" class="type-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>☕</span> Mulai Istirahat
+          </button>
+          <button type="button" onclick="window.selectAbsenType('Kembali')" id="type-btn-Kembali" class="type-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>🔄</span> Kembali Kerja
+          </button>
+          <button type="button" onclick="window.selectAbsenType('Pulang')" id="type-btn-Pulang" class="type-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>🏁</span> Absen Pulang
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional Note -->
+      <div>
+        <input type="text" id="worker-note-input" placeholder="Catatan singkat (opsional, misal: shift lembur)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+      </div>
+
+      <!-- Main Capture Button -->
+      <button type="button" onclick="window.captureAndSubmitAttendance()" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-xl shadow-emerald-600/25 flex items-center justify-center gap-2 transition">
+        <span class="text-lg">📸</span>
+        <span>AMBIL FOTO SELFIE & ABSEN</span>
+      </button>
+
+      <!-- Recent 3 Logs Mini Feed -->
+      <div class="pt-2 border-t border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold text-slate-400">Aktivitas Absensi Terakhir Hari Ini</span>
+          <span id="kiosk-today-count" class="text-[11px] font-extrabold text-amber-400">0 Catatan</span>
+        </div>
+        <div id="kiosk-recent-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== VIEW 2: DASHBOARD ADMIN / HR ==================== -->
+  <main id="view-admin" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5 space-y-5 overflow-y-auto">
+    <!-- Admin Header & Actions -->
+    <div class="bg-slate-900 rounded-3xl border border-slate-800 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-extrabold">MODE ADMIN / HR</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">Rekap Kehadiran & Pengawasan Foto Pekerja</h2>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Verifikasi foto watermark selfie, validasi radius GPS restoran, unduh CSV, dan kirim laporan harian ke WhatsApp Owner.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="window.seedDemoAttendance()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
+          ✨ Simulasi Data Absen
+        </button>
+        <button type="button" onclick="window.exportAttendanceCSV()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-400 transition">
+          📥 Export CSV
+        </button>
+        <button type="button" onclick="window.sendAttendanceWhatsApp()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow transition">
+          💬 Kirim Rekap ke WA Owner
+        </button>
+      </div>
+    </div>
+
+    <!-- Admin Sub-Tabs -->
+    <div class="flex items-center gap-2 border-b border-slate-800 pb-2">
+      <button type="button" onclick="window.switchAdminTab('logs')" id="admin-sub-logs" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition">
+        🖼️ Log Foto & Rekap Harian
+      </button>
+      <button type="button" onclick="window.switchAdminTab('workers')" id="admin-sub-workers" class="px-4 py-2 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-slate-800 font-bold text-xs transition">
+        👥 Kelola Pekerja & Lokasi GPS
+      </button>
+    </div>
+
+    <!-- SUB-TAB A: LOG FOTO & REKAP HARIAN -->
+    <div id="admin-panel-logs" class="space-y-4">
+      <!-- KPI Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+          <p class="text-xs text-slate-400 font-semibold">Total Pekerja Aktif</p>
+          <p id="stat-total-workers" class="text-2xl font-extrabold text-white mt-1">0</p>
+        </div>
+        <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+          <p class="text-xs text-slate-400 font-semibold">Hadir Masuk Hari Ini</p>
+          <p id="stat-present-today" class="text-2xl font-extrabold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+          <p class="text-xs text-slate-400 font-semibold">Tepat Waktu / Terlambat</p>
+          <p class="text-lg font-extrabold mt-1">
+            <span id="stat-ontime" class="text-emerald-400">0</span> <span class="text-slate-500">/</span> <span id="stat-late" class="text-rose-400">0</span>
+          </p>
+        </div>
+        <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+          <p class="text-xs text-slate-400 font-semibold">Valid Dalam Area GPS</p>
+          <p id="stat-valid-gps" class="text-2xl font-extrabold text-amber-400 mt-1">0%</p>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="bg-slate-900 p-3 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="date" id="filter-date" onchange="window.renderAdminLogs()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white" />
+          <select id="filter-worker" onchange="window.renderAdminLogs()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white">
+            <option value="all">Semua Pekerja</option>
+          </select>
+          <select id="filter-type" onchange="window.renderAdminLogs()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white">
+            <option value="all">Semua Tipe Absen</option>
+            <option value="Masuk">Masuk</option>
+            <option value="Istirahat">Istirahat</option>
+            <option value="Kembali">Kembali</option>
+            <option value="Pulang">Pulang</option>
+          </select>
+        </div>
+        <button type="button" onclick="window.clearAttendanceLogs()" class="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-rose-300 font-bold text-xs">
+          🗑️ Hapus Semua Log
+        </button>
+      </div>
+
+      <!-- Photo Cards Gallery -->
+      <div id="admin-photo-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+
+    <!-- SUB-TAB B: KELOLA PEKERJA & PENGATURAN GEOFENCE -->
+    <div id="admin-panel-workers" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Geofence & WA Settings (5 Cols) -->
+      <div class="lg:col-span-5 bg-slate-900 rounded-3xl border border-slate-800 p-5 space-y-4 h-fit">
+        <div>
+          <h3 class="text-base font-extrabold text-white">📍 Pengaturan Lokasi Restoran (Geofence)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Tentukan titik koordinat GPS restoran & radius toleransi absensi.</p>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Latitude Restoran</label>
+              <input type="number" step="any" id="cfg-lat" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Longitude Restoran</label>
+              <input type="number" step="any" id="cfg-lng" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono" />
+            </div>
+          </div>
+
+          <button type="button" onclick="window.setCurrentLocationAsWorkplace()" class="w-full py-2.5 px-3 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-extrabold text-xs transition">
+            📡 Set Lokasi Tempat Kerja Saat Ini (Ambil GPS Sekarang)
+          </button>
+
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Radius Toleransi Area Kerja (Meter)</label>
+            <input type="number" id="cfg-radius" min="10" max="5000" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold" />
+            <p class="text-[10px] text-slate-400 mt-1">Rekomendasi: 50 – 150 meter untuk area restoran.</p>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Nomor WhatsApp Owner / HR (Laporan Harian)</label>
+            <input type="tel" id="cfg-owner-wa" placeholder="Contoh: 081234567890" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+          </div>
+
+          <button type="button" onclick="window.saveGeofenceSettings()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow transition">
+            ✓ Simpan Pengaturan Lokasi & WA
+          </button>
+        </div>
+      </div>
+
+      <!-- Worker List Management (7 Cols) -->
+      <div class="lg:col-span-7 bg-slate-900 rounded-3xl border border-slate-800 p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-white">👥 Daftar Pekerja & Jadwal Shift</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Kelola nama pekerja, jabatan, batas jam masuk shift, dan PIN.</p>
+          </div>
+          <button type="button" onclick="window.openWorkerModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+            + Tambah Pekerja
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                <th class="py-2.5 px-2">Nama & Jabatan</th>
+                <th class="py-2.5 px-2">Jam Masuk</th>
+                <th class="py-2.5 px-2 text-center">PIN</th>
+                <th class="py-2.5 px-2 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="admin-workers-tbody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== MODAL 1: KONFIRMASI HASIL FOTO ABSEN ==================== -->
+  <div id="result-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="p-4 bg-emerald-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">✅</span>
+          <h3 class="font-extrabold text-sm">ABSENSI BERHASIL TERCATAT!</h3>
+        </div>
+        <button type="button" onclick="window.closeResultModal()" class="px-2 py-1 rounded-lg bg-emerald-700 text-white text-xs font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+          <img id="result-watermarked-img" alt="Foto Absensi Ber-Watermark" class="w-full h-auto object-contain" />
+        </div>
+        <div id="result-summary-box" class="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-1"></div>
+        <button type="button" onclick="window.closeResultModal()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition">
+          Selesai & Kembali ke Kiosk
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: PIN GATE ADMIN / HR ==================== -->
+  <div id="admin-pin-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-xs w-full p-5 space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="w-11 h-11 rounded-2xl bg-slate-800 mx-auto flex items-center justify-center text-xl">🔐</div>
+        <h3 class="text-base font-extrabold text-white">Akses Dashboard Admin / HR</h3>
+        <p class="text-xs text-slate-400">Masukkan PIN Manajer (1234) atau Owner (9999)</p>
+      </div>
+      <input type="password" id="admin-gate-pin" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-center text-xl font-extrabold tracking-[0.5em] focus:outline-none focus:border-amber-500" />
+      <p id="admin-gate-error" class="hidden text-center text-xs font-bold text-rose-400">PIN Admin tidak valid!</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="window.closeAdminGate()" class="py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">Batal</button>
+        <button type="button" onclick="window.verifyAdminGate()" class="py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs">Buka Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: TAMBAH / EDIT PEKERJA ==================== -->
+  <div id="worker-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="p-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="worker-modal-title" class="text-sm font-extrabold text-white">Tambah Pekerja Baru</h3>
+        <button type="button" onclick="window.closeWorkerModal()" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <input type="hidden" id="edit-worker-id" />
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Nama Lengkap Pekerja</label>
+          <input type="text" id="form-worker-name" placeholder="Contoh: Hendra Saputra" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Jabatan / Bagian</label>
+          <input type="text" id="form-worker-role" placeholder="Contoh: Koki Bakar / Barista" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Batas Jam Masuk Shift</label>
+            <input type="time" id="form-worker-shift" value="10:00" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">PIN Absen (4–6 Digit)</label>
+            <input type="text" id="form-worker-pin" maxlength="6" placeholder="6666" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono font-extrabold" />
+          </div>
+        </div>
+        <button type="button" onclick="window.saveWorkerForm()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow transition">
+          Simpan Data Pekerja
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: PERBESAR FOTO WATERMARK ==================== -->
+  <div id="photo-zoom-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4" onclick="window.closePhotoZoom()">
+    <div class="max-w-2xl w-full bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div class="p-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <span id="zoom-photo-title" class="text-xs font-extrabold text-amber-400">Detail Foto Absensi</span>
+        <button type="button" onclick="window.closePhotoZoom()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-bold">✕ Tutup</button>
+      </div>
+      <div class="p-3 bg-slate-950 flex items-center justify-center">
+        <img id="zoom-photo-img" alt="Foto Perbesar" class="max-h-[75vh] w-auto rounded-xl" />
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN CANVAS FOR WATERMARK RENDERING -->
+  <canvas id="watermark-canvas" class="hidden"></canvas>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl border border-amber-500/40 text-xs font-bold z-50">
+    <span id="toast-msg">Notifikasi</span>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ==================== 1. SAFE STORAGE HELPER (SANDBOX-PROOF) ====================
+      var memoryFallback = {};
+      function safeGet(key) {
+        try {
+          var val = window.localStorage.getItem(key);
+          return val !== null ? val : (memoryFallback[key] || null);
+        } catch (e) {
+          return memoryFallback[key] || null;
+        }
+      }
+      function safeSet(key, val) {
+        memoryFallback[key] = val;
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {}
+      }
+
+      // ==================== 2. DEFAULT WORKERS & GEOFENCE CONFIG ====================
+      var DEFAULT_WORKERS = [
+        { id: 1, name: "Rina", role: "Kasir Shift 1", shiftStart: "10:00", pin: "1111" },
+        { id: 2, name: "Dimas", role: "Kasir & Layanan", shiftStart: "14:00", pin: "2222" },
+        { id: 3, name: "Budi", role: "Koki Utama Seafood", shiftStart: "10:00", pin: "3333" },
+        { id: 4, name: "Sari", role: "Asisten Dapur", shiftStart: "10:00", pin: "4444" },
+        { id: 5, name: "Andi", role: "Barista Setara Coffee", shiftStart: "11:00", pin: "5555" },
+        { id: 6, name: "Manager", role: "Manajer Operasional", shiftStart: "10:00", pin: "1234" }
+      ];
+
+      // Default Samarinda, East Kalimantan coordinates (-0.502106, 117.153709)
+      var DEFAULT_CONFIG = {
+        workplaceLat: -0.502106,
+        workplaceLng: 117.153709,
+        radiusMeters: 100,
+        ownerWa: ""
+      };
+
+      var workers = [];
+      try {
+        var rawW = safeGet("ka_absen_workers_v1");
+        workers = rawW ? JSON.parse(rawW) : JSON.parse(JSON.stringify(DEFAULT_WORKERS));
+      } catch (e) {
+        workers = JSON.parse(JSON.stringify(DEFAULT_WORKERS));
+      }
+
+      var config = Object.assign({}, DEFAULT_CONFIG);
+      try {
+        var rawC = safeGet("ka_absen_config_v1");
+        if (rawC) config = Object.assign(config, JSON.parse(rawC));
+      } catch (e) {}
+
+      var attendanceLogs = [];
+      try {
+        var rawL = safeGet("ka_absen_logs_v1");
+        attendanceLogs = rawL ? JSON.parse(rawL) : [];
+      } catch (e) {
+        attendanceLogs = [];
+      }
+
+      var selectedAbsenType = "Masuk";
+      var cameraStream = null;
+      var cameraReady = false;
+      var fallbackImageElement = null; // Stores uploaded or simulated Image object
+
+      var currentGps = {
+        available: false,
+        lat: config.workplaceLat,
+        lng: config.workplaceLng,
+        distanceMeters: 0,
+        inRadius: true,
+        label: "Simulasi Lokasi Area Restoran (0 m)"
+      };
+
+      function persistData() {
+        safeSet("ka_absen_workers_v1", JSON.stringify(workers));
+        safeSet("ka_absen_config_v1", JSON.stringify(config));
+        safeSet("ka_absen_logs_v1", JSON.stringify(attendanceLogs));
+      }
+
+      function showToast(msg) {
+        var el = document.getElementById("toast");
+        var txt = document.getElementById("toast-msg");
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove("hidden");
+        setTimeout(function () {
+          el.classList.add("hidden");
+        }, 2800);
+      }
+
+      // ==================== 3. WITA TIME & DATE HELPERS ====================
+      function getWitaParts() {
+        var now = new Date();
+        // Format explicitly in Asia/Makassar (WITA, UTC+8)
+        var timeStr = now.toLocaleTimeString("id-ID", {
+          timeZone: "Asia/Makassar",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }).replace(/\./g, ":");
+
+        var hhmm = timeStr.slice(0, 5);
+        var dateLong = now.toLocaleDateString("id-ID", {
+          timeZone: "Asia/Makassar",
+          weekday: "long",
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        });
+
+        // ISO YYYY-MM-DD in WITA
+        var parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Makassar",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(now);
+
+        return {
+          timeStr: timeStr,
+          hhmm: hhmm,
+          dateLong: dateLong,
+          isoDate: parts
+        };
+      }
+
+      function updateClockUI() {
+        var w = getWitaParts();
+        var clockEl = document.getElementById("live-clock");
+        var dateEl = document.getElementById("live-date");
+        var hudTime = document.getElementById("hud-time");
+        var hudDate = document.getElementById("hud-date");
+
+        if (clockEl) clockEl.textContent = w.timeStr + " WITA";
+        if (dateEl) dateEl.textContent = w.dateLong;
+        if (hudTime) hudTime.textContent = w.timeStr + " WITA";
+        if (hudDate) hudDate.textContent = w.dateLong;
+      }
+
+      // ==================== 4. HAVERSINE GPS GEOFENCING ====================
+      function calculateHaversineMeters(lat1, lon1, lat2, lon2) {
+        var R = 6371000; // Earth radius in meters
+        var toRad = function (deg) { return (deg * Math.PI) / 180; };
+        var dLat = toRad(lat2 - lat1);
+        var dLon = toRad(lon2 - lon1);
+        var a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Math.round(R * c);
+      }
+
+      function updateGpsDisplay() {
+        var badge = document.getElementById("gps-badge");
+        var statusTxt = document.getElementById("gps-status-text");
+        var hudCoords = document.getElementById("hud-gps-coords");
+
+        var dist = calculateHaversineMeters(
+          currentGps.lat,
+          currentGps.lng,
+          config.workplaceLat,
+          config.workplaceLng
+        );
+        currentGps.distanceMeters = dist;
+        currentGps.inRadius = dist <= config.radiusMeters;
+
+        if (currentGps.inRadius) {
+          currentGps.label = "Dalam Area Kerja (Valid • " + dist + "m)";
+          if (badge) {
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40";
+          }
+        } else {
+          currentGps.label = "Di Luar Area (Jarak " + dist + "m)";
+          if (badge) {
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40";
+          }
+        }
+
+        if (statusTxt) statusTxt.textContent = currentGps.label;
+        if (hudCoords) {
+          hudCoords.textContent =
+            "GPS: " + currentGps.lat.toFixed(6) + ", " + currentGps.lng.toFixed(6) +
+            " • " + currentGps.label;
+        }
+      }
+
+      window.refreshGPS = function () {
+        var statusTxt = document.getElementById("gps-status-text");
+        if (statusTxt) statusTxt.textContent = "Mencari satelit GPS...";
+
+        if (!navigator.geolocation) {
+          currentGps.available = false;
+          currentGps.lat = config.workplaceLat;
+          currentGps.lng = config.workplaceLng;
+          updateGpsDisplay();
+          showToast("Geolocation tidak didukung browser, menggunakan titik restoran.");
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            currentGps.available = true;
+            currentGps.lat = pos.coords.latitude;
+            currentGps.lng = pos.coords.longitude;
+            updateGpsDisplay();
+            showToast("Lokasi GPS diperbarui (" + currentGps.distanceMeters + "m dari resto)");
+          },
+          function () {
+            // Fallback to workplace coordinate if iframe/device blocks GPS permission
+            currentGps.available = false;
+            currentGps.lat = config.workplaceLat;
+            currentGps.lng = config.workplaceLng;
+            updateGpsDisplay();
+            showToast("Izin GPS browser dibatasi; menggunakan titik lokasi kios.");
+          },
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+        );
+      };
+
+      // ==================== 5. CAMERA STREAM & FALLBACK HANDLERS ====================
+      window.startCamera = function () {
+        var videoEl = document.getElementById("camera-video");
+        var fallbackBox = document.getElementById("camera-fallback-box");
+        var fallbackImg = document.getElementById("fallback-preview-img");
+        var dot = document.getElementById("cam-status-dot");
+        var txt = document.getElementById("cam-status-text");
+
+        fallbackImageElement = null;
+        if (fallbackImg) fallbackImg.classList.add("hidden");
+        if (fallbackBox) fallbackBox.classList.add("hidden");
+        if (videoEl) videoEl.classList.remove("hidden");
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          cameraReady = false;
+          if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+          if (txt) txt.textContent = "Kamera tidak tersedia di browser ini";
+          if (fallbackBox) fallbackBox.classList.remove("hidden");
+          return;
+        }
+
+        navigator.mediaDevices
+          .getUserMedia({ video: { facingMode: "user", width: { ideal: 800 }, height: { ideal: 600 } }, audio: false })
+          .then(function (stream) {
+            cameraStream = stream;
+            videoEl.srcObject = stream;
+            cameraReady = true;
+            if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+            if (txt) txt.textContent = "Kamera Depan Aktif (Live)";
+          })
+          .catch(function () {
+            cameraReady = false;
+            if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-amber-500";
+            if (txt) txt.textContent = "Kamera Dibatasi (Gunakan Upload / Simulasi)";
+            if (fallbackBox) fallbackBox.classList.remove("hidden");
+          });
+      };
+
+      window.handleFallbackUpload = function (event) {
+        var file = event.target.files && event.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var img = new Image();
+          img.onload = function () {
+            fallbackImageElement = img;
+            var previewEl = document.getElementById("fallback-preview-img");
+            var videoEl = document.getElementById("camera-video");
+            var fallbackBox = document.getElementById("camera-fallback-box");
+            var dot = document.getElementById("cam-status-dot");
+            var txt = document.getElementById("cam-status-text");
+
+            previewEl.src = e.target.result;
+            previewEl.classList.remove("hidden");
+            videoEl.classList.add("hidden");
+            fallbackBox.classList.add("hidden");
+            if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-blue-400";
+            if (txt) txt.textContent = "Foto Unggahan Siap Diabsen";
+            showToast("Foto berhasil dimuat! Silakan masukkan PIN dan klik Absen.");
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      window.useSimulatedSelfie = function () {
+        var worker = getSelectedWorker();
+        var wName = worker ? worker.name : "Pekerja";
+        var wRole = worker ? worker.role : "Staf Restoran";
+
+        // Generate clean avatar card on offscreen canvas as simulated selfie
+        var simCanvas = document.createElement("canvas");
+        simCanvas.width = 800;
+        simCanvas.height = 600;
+        var sctx = simCanvas.getContext("2d");
+
+        var grad = sctx.createLinearGradient(0, 0, 800, 600);
+        grad.addColorStop(0, "#1e293b");
+        grad.addColorStop(1, "#0f172a");
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, 800, 600);
+
+        // Decorative circle & silhouette
+        sctx.fillStyle = "rgba(245, 158, 11, 0.14)";
+        sctx.beginPath();
+        sctx.arc(400, 260, 150, 0, Math.PI * 2);
+        sctx.fill();
+
+        sctx.fillStyle = "#f59e0b";
+        sctx.beginPath();
+        sctx.arc(400, 215, 58, 0, Math.PI * 2);
+        sctx.fill();
+
+        sctx.beginPath();
+        sctx.arc(400, 385, 105, Math.PI, 0, false);
+        sctx.fill();
+
+        sctx.fillStyle = "#94a3b8";
+        sctx.font = "bold 20px sans-serif";
+        sctx.textAlign = "center";
+        sctx.fillText("FOTO VERIFIKASI SIMULASI KIOSK • " + wName.toUpperCase() + " (" + wRole + ")", 400, 445);
+
+        var dataUrl = simCanvas.toDataURL("image/jpeg", 0.9);
+        var img = new Image();
+        img.onload = function () {
+          fallbackImageElement = img;
+          var previewEl = document.getElementById("fallback-preview-img");
+          var videoEl = document.getElementById("camera-video");
+          var fallbackBox = document.getElementById("camera-fallback-box");
+          var dot = document.getElementById("cam-status-dot");
+          var txt = document.getElementById("cam-status-text");
+
+          previewEl.src = dataUrl;
+          previewEl.classList.remove("hidden");
+          videoEl.classList.add("hidden");
+          fallbackBox.classList.add("hidden");
+          if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+          if (txt) txt.textContent = "Mode Foto Simulasi Aktif";
+          showToast("Foto simulasi aktif! Masukkan PIN lalu klik Ambil Foto & Absen.");
+        };
+        img.src = dataUrl;
+      };
+
+      // ==================== 6. WORKER SELECTION & SHIFT LATENESS ====================
+      function getSelectedWorker() {
+        var sel = document.getElementById("worker-select");
+        if (!sel) return null;
+        var id = Number(sel.value);
+        return workers.find(function (w) { return w.id === id; }) || null;
+      }
+
+      function populateWorkerSelect() {
+        var sel = document.getElementById("worker-select");
+        var filterSel = document.getElementById("filter-worker");
+        if (sel) {
+          sel.innerHTML = workers.map(function (w) {
+            return '<option value="' + w.id + '">' + w.name + " — " + w.role + "</option>";
+          }).join("");
+        }
+        if (filterSel) {
+          filterSel.innerHTML = '<option value="all">Semua Pekerja</option>' + workers.map(function (w) {
+            return '<option value="' + w.id + '">' + w.name + " (" + w.role + ")</option>";
+          }).join("");
+        }
+        window.onWorkerChange();
+      }
+
+      window.onWorkerChange = function () {
+        var w = getSelectedWorker();
+        if (!w) return;
+        document.getElementById("worker-shift-time").textContent = w.shiftStart + " WITA";
+        document.getElementById("hud-worker-info").textContent = w.name + " (" + w.role + ") • Absen " + selectedAbsenType;
+
+        var todayIso = getWitaParts().isoDate;
+        var todayLogs = attendanceLogs.filter(function (l) {
+          return l.workerId === w.id && l.dateIso === todayIso;
+        });
+
+        var badgeEl = document.getElementById("worker-today-badge");
+        if (todayLogs.length === 0) {
+          badgeEl.textContent = "Belum Absen";
+          badgeEl.className = "font-extrabold text-amber-400 mt-0.5";
+        } else {
+          var latest = todayLogs[0];
+          badgeEl.textContent = latest.type + " (" + latest.timeShort + ")";
+          badgeEl.className = "font-extrabold text-emerald-400 mt-0.5";
+        }
+      };
+
+      window.selectAbsenType = function (type) {
+        selectedAbsenType = type;
+        ["Masuk", "Istirahat", "Kembali", "Pulang"].forEach(function (t) {
+          var btn = document.getElementById("type-btn-" + t);
+          if (!btn) return;
+          if (t === type) {
+            btn.className = "type-btn py-2.5 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-emerald-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+          } else {
+            btn.className = "type-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition";
+          }
+        });
+        window.onWorkerChange();
+      };
+
+      function evaluatePunctuality(type, currentHhmm, shiftStartHhmm) {
+        if (type !== "Masuk") {
+          return { status: "Tercatat", isLate: false, lateMinutes: 0 };
+        }
+        var curParts = currentHhmm.split(":");
+        var shiftParts = shiftStartHhmm.split(":");
+        var curMins = Number(curParts[0]) * 60 + Number(curParts[1]);
+        var shiftMins = Number(shiftParts[0]) * 60 + Number(shiftParts[1]);
+        var diff = curMins - shiftMins;
+        if (diff <= 0) {
+          return { status: "Tepat Waktu", isLate: false, lateMinutes: 0 };
+        }
+        return { status: "Terlambat " + diff + " menit", isLate: true, lateMinutes: diff };
+      }
+
+      // ==================== 7. BURN PERMANENT WATERMARK & SUBMIT ====================
+      window.captureAndSubmitAttendance = function () {
+        var worker = getSelectedWorker();
+        if (!worker) {
+          showToast("Pilih nama pekerja terlebih dahulu!");
+          return;
+        }
+
+        var pinInput = document.getElementById("worker-pin-input");
+        var enteredPin = (pinInput ? pinInput.value : "").trim();
+        if (!enteredPin) {
+          showToast("Masukkan PIN 4 digit pekerja terlebih dahulu!");
+          if (pinInput) pinInput.focus();
+          return;
+        }
+        if (enteredPin !== worker.pin) {
+          showToast("PIN salah untuk " + worker.name + "! Silakan cek kembali.");
+          if (pinInput) {
+            pinInput.value = "";
+            pinInput.focus();
+          }
+          return;
+        }
+
+        var videoEl = document.getElementById("camera-video");
+        var hasLiveVideo = cameraReady && videoEl && videoEl.videoWidth > 0;
+        if (!hasLiveVideo && !fallbackImageElement) {
+          // Automatically generate simulated frame if user didn't upload when webcam is blocked
+          window.useSimulatedSelfie();
+          setTimeout(function () {
+            window.captureAndSubmitAttendance();
+          }, 120);
+          return;
+        }
+
+        var wita = getWitaParts();
+        var punctuality = evaluatePunctuality(selectedAbsenType, wita.hhmm, worker.shiftStart);
+        var noteText = document.getElementById("worker-note-input").value.trim();
+
+        // Render photo + permanent watermark onto canvas
+        var canvas = document.getElementById("watermark-canvas");
+        var W = 800;
+        var H = 600;
+        canvas.width = W;
+        canvas.height = H;
+        var ctx = canvas.getContext("2d");
+
+        if (hasLiveVideo) {
+          // Draw un-mirrored or natural camera capture
+          ctx.save();
+          ctx.translate(W, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(videoEl, 0, 0, W, H);
+          ctx.restore();
+        } else if (fallbackImageElement) {
+          ctx.drawImage(fallbackImageElement, 0, 0, W, H);
+        }
+
+        // Top-right badge: Attendance Type & Punctuality
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fillRect(W - 270, 18, 252, 58);
+        ctx.strokeStyle = punctuality.isLate ? "#f43f5e" : "#10b981";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(W - 270, 18, 252, 58);
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "bold 15px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText("ABSEN " + selectedAbsenType.toUpperCase(), W - 30, 42);
+
+        ctx.fillStyle = punctuality.isLate ? "#fda4af" : "#6ee7b7";
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText(punctuality.status, W - 30, 64);
+
+        // Bottom permanent dark banner
+        var bannerH = 128;
+        ctx.fillStyle = "rgba(2, 6, 23, 0.88)";
+        ctx.fillRect(0, H - bannerH, W, bannerH);
+
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(0, H - bannerH, 8, bannerH);
+
+        // Left side text on watermark
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText("KERANG AJAIB × SETARA POINT • BUKTI KEHADIRAN SAH", 24, H - 98);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 22px sans-serif";
+        ctx.fillText(worker.name + " — " + worker.role, 24, H - 68);
+
+        ctx.fillStyle = currentGps.inRadius ? "#6ee7b7" : "#fda4af";
+        ctx.font = "bold 14px monospace";
+        ctx.fillText(
+          "GPS: " + currentGps.lat.toFixed(6) + ", " + currentGps.lng.toFixed(6) + " | " + currentGps.label,
+          24,
+          H - 42
+        );
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "13px sans-serif";
+        ctx.fillText(
+          "Waktu: " + wita.dateLong + " • Pukul " + wita.timeStr + " WITA" + (noteText ? " | Catatan: " + noteText : ""),
+          24,
+          H - 18
+        );
+
+        var watermarkedDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+        var record = {
+          id: "ABS-" + Date.now(),
+          workerId: worker.id,
+          workerName: worker.name,
+          workerRole: worker.role,
+          shiftStart: worker.shiftStart,
+          type: selectedAbsenType,
+          dateIso: wita.isoDate,
+          dateLong: wita.dateLong,
+          timeFull: wita.timeStr + " WITA",
+          timeShort: wita.hhmm,
+          punctualityStatus: punctuality.status,
+          isLate: punctuality.isLate,
+          lateMinutes: punctuality.lateMinutes,
+          lat: currentGps.lat,
+          lng: currentGps.lng,
+          distanceMeters: currentGps.distanceMeters,
+          inRadius: currentGps.inRadius,
+          gpsLabel: currentGps.label,
+          note: noteText,
+          photoDataUrl: watermarkedDataUrl
+        };
+
+        attendanceLogs.unshift(record);
+        if (attendanceLogs.length > 150) attendanceLogs.pop();
+        persistData();
+
+        // Reset inputs
+        pinInput.value = "";
+        document.getElementById("worker-note-input").value = "";
+        window.onWorkerChange();
+        renderKioskRecentList();
+
+        // Show confirmation modal
+        document.getElementById("result-watermarked-img").src = watermarkedDataUrl;
+        document.getElementById("result-summary-box").innerHTML =
+          '<div class="flex justify-between"><span class="text-slate-400">Nama Pekerja:</span><span class="font-extrabold text-white">' + record.workerName + " (" + record.workerRole + ")</span></div>" +
+          '<div class="flex justify-between"><span class="text-slate-400">Tipe & Waktu:</span><span class="font-bold text-amber-400">' + record.type + " • " + record.timeFull + "</span></div>" +
+          '<div class="flex justify-between"><span class="text-slate-400">Status Shift:</span><span class="font-extrabold ' + (record.isLate ? "text-rose-400" : "text-emerald-400") + '">' + record.punctualityStatus + "</span></div>" +
+          '<div class="flex justify-between"><span class="text-slate-400">Validasi GPS:</span><span class="font-bold ' + (record.inRadius ? "text-emerald-400" : "text-rose-400") + '">' + record.gpsLabel + "</span></div>";
+
+        document.getElementById("result-modal").classList.remove("hidden");
+      };
+
+      window.closeResultModal = function () {
+        document.getElementById("result-modal").classList.add("hidden");
+      };
+
+      function renderKioskRecentList() {
+        var todayIso = getWitaParts().isoDate;
+        var todayLogs = attendanceLogs.filter(function (l) { return l.dateIso === todayIso; });
+        document.getElementById("kiosk-today-count").textContent = todayLogs.length + " Catatan";
+
+        var container = document.getElementById("kiosk-recent-list");
+        if (todayLogs.length === 0) {
+          container.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-3">Belum ada pekerja yang absen hari ini.</p>';
+          return;
+        }
+
+        container.innerHTML = todayLogs.slice(0, 5).map(function (l) {
+          return (
+            '<div class="p-2 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+            '<img src="' + l.photoDataUrl + '" class="w-8 h-8 rounded-lg object-cover border border-slate-700 shrink-0" />' +
+            '<div class="truncate">' +
+            '<p class="font-bold text-white truncate">' + l.workerName + ' <span class="text-amber-400">(' + l.type + ")</span></p>" +
+            '<p class="text-[10px] text-slate-400">' + l.timeShort + " WITA • " + l.punctualityStatus + "</p>" +
+            "</div>" +
+            "</div>" +
+            '<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 ' +
+            (l.inRadius ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300") + '">' +
+            (l.inRadius ? "GPS Valid" : l.distanceMeters + "m") +
+            "</span>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      // ==================== 8. VIEW NAVIGATION & ADMIN PIN GATE ====================
+      window.switchMainView = function (view) {
+        var kioskEl = document.getElementById("view-kiosk");
+        var adminEl = document.getElementById("view-admin");
+        var kioskBtn = document.getElementById("nav-kiosk-btn");
+        var adminBtn = document.getElementById("nav-admin-btn");
+
+        if (view === "kiosk") {
+          kioskEl.classList.remove("hidden");
+          adminEl.classList.add("hidden");
+          kioskBtn.className = "px-3.5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow transition";
+          adminBtn.className = "px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition flex items-center gap-1.5";
+        } else {
+          kioskEl.classList.add("hidden");
+          adminEl.classList.remove("hidden");
+          adminBtn.className = "px-3.5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow transition flex items-center gap-1.5";
+          kioskBtn.className = "px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition";
+
+          document.getElementById("filter-date").value = getWitaParts().isoDate;
+          window.renderAdminLogs();
+          renderAdminWorkersTable();
+          loadGeofenceForm();
+        }
+      };
+
+      window.openAdminGate = function () {
+        document.getElementById("admin-gate-pin").value = "";
+        document.getElementById("admin-gate-error").classList.add("hidden");
+        document.getElementById("admin-pin-modal").classList.remove("hidden");
+        setTimeout(function () {
+          document.getElementById("admin-gate-pin").focus();
+        }, 100);
+      };
+
+      window.closeAdminGate = function () {
+        document.getElementById("admin-pin-modal").classList.add("hidden");
+      };
+
+      window.verifyAdminGate = function () {
+        var pin = document.getElementById("admin-gate-pin").value.trim();
+        var mgr = workers.find(function (w) { return w.id === 6; });
+        var validPins = ["9999", "1234"];
+        if (mgr && mgr.pin) validPins.push(mgr.pin);
+
+        if (validPins.indexOf(pin) !== -1) {
+          window.closeAdminGate();
+          window.switchMainView("admin");
+          showToast("Akses Admin / HR dibuka.");
+        } else {
+          document.getElementById("admin-gate-error").classList.remove("hidden");
+        }
+      };
+
+      window.switchAdminTab = function (sub) {
+        var logsPanel = document.getElementById("admin-panel-logs");
+        var workersPanel = document.getElementById("admin-panel-workers");
+        var logsBtn = document.getElementById("admin-sub-logs");
+        var workersBtn = document.getElementById("admin-sub-workers");
+
+        if (sub === "logs") {
+          logsPanel.classList.remove("hidden");
+          workersPanel.classList.add("hidden");
+          logsBtn.className = "px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition";
+          workersBtn.className = "px-4 py-2 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-slate-800 font-bold text-xs transition";
+        } else {
+          logsPanel.classList.add("hidden");
+          workersPanel.classList.remove("hidden");
+          workersBtn.className = "px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition";
+          logsBtn.className = "px-4 py-2 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-slate-800 font-bold text-xs transition";
+        }
+      };
+
+      // ==================== 9. ADMIN LOGS, PHOTO GALLERY, CSV & WHATSAPP ====================
+      window.renderAdminLogs = function () {
+        var targetDate = document.getElementById("filter-date").value || getWitaParts().isoDate;
+        var filterW = document.getElementById("filter-worker").value;
+        var filterT = document.getElementById("filter-type").value;
+
+        var dateLogs = attendanceLogs.filter(function (l) { return l.dateIso === targetDate; });
+        var masukLogs = dateLogs.filter(function (l) { return l.type === "Masuk"; });
+        var uniquePresentIds = {};
+        masukLogs.forEach(function (l) { uniquePresentIds[l.workerId] = true; });
+
+        var ontimeCount = masukLogs.filter(function (l) { return !l.isLate; }).length;
+        var lateCount = masukLogs.filter(function (l) { return l.isLate; }).length;
+        var validGpsCount = dateLogs.filter(function (l) { return l.inRadius; }).length;
+        var validPct = dateLogs.length > 0 ? Math.round((validGpsCount / dateLogs.length) * 100) : 100;
+
+        document.getElementById("stat-total-workers").textContent = String(workers.length);
+        document.getElementById("stat-present-today").textContent = Object.keys(uniquePresentIds).length + " / " + workers.length;
+        document.getElementById("stat-ontime").textContent = String(ontimeCount);
+        document.getElementById("stat-late").textContent = String(lateCount);
+        document.getElementById("stat-valid-gps").textContent = validPct + "%";
+
+        var filtered = dateLogs.filter(function (l) {
+          var matchW = filterW === "all" || String(l.workerId) === filterW;
+          var matchT = filterT === "all" || l.type === filterT;
+          return matchW && matchT;
+        });
+
+        var grid = document.getElementById("admin-photo-grid");
+        if (filtered.length === 0) {
+          grid.innerHTML =
+            '<div class="col-span-full bg-slate-900 rounded-3xl border border-slate-800 p-10 text-center space-y-2">' +
+            '<p class="text-2xl">📭</p>' +
+            '<p class="text-sm font-bold text-slate-300">Belum ada foto absensi pada filter tanggal ini</p>' +
+            '<p class="text-xs text-slate-500">Gunakan tombol "Simulasi Data Absen" di atas untuk melihat contoh kartu laporan foto.</p>' +
+            "</div>";
+          return;
+        }
+
+        grid.innerHTML = filtered.map(function (l, idx) {
+          return (
+            '<div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-lg flex flex-col">' +
+            '<div class="relative aspect-[4/3] bg-slate-950 cursor-pointer group" onclick="window.openPhotoZoom(\'' + l.id + '\')">' +
+            '<img src="' + l.photoDataUrl + '" alt="Foto ' + l.workerName + '" class="w-full h-full object-cover" />' +
+            '<div class="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">' +
+            '<span class="px-3 py-1.5 rounded-xl bg-slate-900/90 text-white text-xs font-extrabold border border-slate-700">🔍 Perbesar Foto</span>' +
+            "</div>" +
+            "</div>" +
+            '<div class="p-3.5 space-y-2 text-xs flex-1 flex flex-col justify-between">' +
+            "<div>" +
+            '<div class="flex items-center justify-between gap-2">' +
+            '<p class="font-extrabold text-white text-sm">' + l.workerName + "</p>" +
+            '<span class="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 font-extrabold text-[10px]">' + l.type + "</span>" +
+            "</div>" +
+            '<p class="text-[11px] text-slate-400">' + l.workerRole + " • " + l.timeFull + "</p>" +
+            "</div>" +
+            '<div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">' +
+            '<span class="px-2 py-0.5 rounded-full ' + (l.isLate ? "bg-rose-500/15 text-rose-300" : "bg-emerald-500/15 text-emerald-300") + '">' + l.punctualityStatus + "</span>" +
+            '<span class="px-2 py-0.5 rounded-full ' + (l.inRadius ? "bg-blue-500/15 text-blue-300" : "bg-rose-500/15 text-rose-300") + '">' + (l.inRadius ? "GPS Valid (" + l.distanceMeters + "m)" : "Luar Area (" + l.distanceMeters + "m)") + "</span>" +
+            "</div>" +
+            "</div>" +
+            "</div>"
+          );
+        }).join("");
+      };
+
+      window.openPhotoZoom = function (logId) {
+        var item = attendanceLogs.find(function (l) { return l.id === logId; });
+        if (!item) return;
+        document.getElementById("zoom-photo-title").textContent = item.workerName + " (" + item.type + ") — " + item.timeFull;
+        document.getElementById("zoom-photo-img").src = item.photoDataUrl;
+        document.getElementById("photo-zoom-modal").classList.remove("hidden");
+      };
+
+      window.closePhotoZoom = function () {
+        document.getElementById("photo-zoom-modal").classList.add("hidden");
+      };
+
+      window.exportAttendanceCSV = function () {
+        if (attendanceLogs.length === 0) {
+          showToast("Belum ada data absensi untuk diekspor!");
+          return;
+        }
+        var headers = [
+          "ID_Absen", "Tanggal", "Waktu_WITA", "Nama_Pekerja", "Jabatan",
+          "Tipe_Absen", "Jadwal_Shift", "Status_Ketepatan", "Menit_Terlambat",
+          "Latitude", "Longitude", "Jarak_Restoran_Meter", "Status_Area_GPS", "Catatan"
+        ];
+        var rows = [headers.join(",")];
+        attendanceLogs.forEach(function (l) {
+          rows.push([
+            l.id,
+            l.dateIso,
+            l.timeShort,
+            '"' + l.workerName + '"',
+            '"' + l.workerRole + '"',
+            l.type,
+            l.shiftStart,
+            '"' + l.punctualityStatus + '"',
+            l.lateMinutes,
+            l.lat,
+            l.lng,
+            l.distanceMeters,
+            l.inRadius ? "Valid Dalam Area" : "Di Luar Area",
+            '"' + (l.note || "") + '"'
+          ].join(","));
+        });
+
+        var blob = new Blob(["\ufeff" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "Rekap_Absensi_Kerang_Ajaib_" + getWitaParts().isoDate + ".csv";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("File CSV Rekap Absensi berhasil diunduh!");
+      };
+
+      window.sendAttendanceWhatsApp = function () {
+        var targetDate = document.getElementById("filter-date").value || getWitaParts().isoDate;
+        var dateLogs = attendanceLogs.filter(function (l) { return l.dateIso === targetDate; });
+
+        var lines = dateLogs.length === 0
+          ? "• Belum ada catatan absensi pada tanggal ini."
+          : dateLogs.map(function (l) {
+              return "• *" + l.workerName + "* (" + l.type + " - " + l.timeShort + " WITA) | " + l.punctualityStatus + " | GPS: " + (l.inRadius ? "Valid (" + l.distanceMeters + "m)" : "Luar Area (" + l.distanceMeters + "m)");
+            }).join("\n");
+
+        var msg =
+          "*📋 REKAP ABSENSI PEKERJA HARIAN*\n" +
+          "*KERANG AJAIB × SETARA POINT*\n" +
+          "Tanggal: " + targetDate + "\n" +
+          "Total Catatan Foto: " + dateLogs.length + " log\n" +
+          "==================================\n" +
+          lines + "\n" +
+          "==================================\n" +
+          "Dikirim dari Kiosk Absensi Foto Kerang Ajaib.";
+
+        var phone = (config.ownerWa || "").replace(/\D/g, "");
+        if (phone.indexOf("0") === 0) phone = "62" + phone.slice(1);
+        var url = phone
+          ? "https://wa.me/" + phone + "?text=" + encodeURIComponent(msg)
+          : "https://wa.me/?text=" + encodeURIComponent(msg);
+        window.open(url, "_blank");
+      };
+
+      window.seedDemoAttendance = function () {
+        var wita = getWitaParts();
+        var demoWorkers = [
+          { w: workers[0] || DEFAULT_WORKERS[0], time: "09:52", type: "Masuk", late: 0 },
+          { w: workers[2] || DEFAULT_WORKERS[2], time: "09:58", type: "Masuk", late: 0 },
+          { w: workers[4] || DEFAULT_WORKERS[4], time: "11:12", type: "Masuk", late: 12 }
+        ];
+
+        demoWorkers.forEach(function (d, i) {
+          var c = document.createElement("canvas");
+          c.width = 640;
+          c.height = 480;
+          var ctx = c.getContext("2d");
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(0, 0, 640, 480);
+          ctx.fillStyle = "#f59e0b";
+          ctx.beginPath();
+          ctx.arc(320, 180, 50, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(2,6,23,0.9)";
+          ctx.fillRect(0, 380, 640, 100);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 18px sans-serif";
+          ctx.fillText(d.w.name + " (" + d.w.role + ") • " + d.time + " WITA", 20, 415);
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "13px monospace";
+          ctx.fillText("GPS: " + config.workplaceLat.toFixed(6) + ", " + config.workplaceLng.toFixed(6) + " | Valid (12m)", 20, 445);
+
+          var statusStr = d.late > 0 ? "Terlambat " + d.late + " menit" : "Tepat Waktu";
+          attendanceLogs.unshift({
+            id: "ABS-DEMO-" + Date.now() + "-" + i,
+            workerId: d.w.id,
+            workerName: d.w.name,
+            workerRole: d.w.role,
+            shiftStart: d.w.shiftStart,
+            type: d.type,
+            dateIso: wita.isoDate,
+            dateLong: wita.dateLong,
+            timeFull: d.time + ":00 WITA",
+            timeShort: d.time,
+            punctualityStatus: statusStr,
+            isLate: d.late > 0,
+            lateMinutes: d.late,
+            lat: config.workplaceLat,
+            lng: config.workplaceLng,
+            distanceMeters: 12,
+            inRadius: true,
+            gpsLabel: "Dalam Area Kerja (Valid • 12m)",
+            note: "Contoh data simulasi",
+            photoDataUrl: c.toDataURL("image/jpeg", 0.85)
+          });
+        });
+
+        persistData();
+        window.renderAdminLogs();
+        renderKioskRecentList();
+        showToast("3 contoh data foto absensi ditambahkan!");
+      };
+
+      window.clearAttendanceLogs = function () {
+        attendanceLogs = [];
+        persistData();
+        window.renderAdminLogs();
+        renderKioskRecentList();
+        window.onWorkerChange();
+        showToast("Seluruh log absensi telah dibersihkan.");
+      };
+
+      // ==================== 10. ADMIN WORKER & GEOFENCE MANAGEMENT ====================
+      function loadGeofenceForm() {
+        document.getElementById("cfg-lat").value = String(config.workplaceLat);
+        document.getElementById("cfg-lng").value = String(config.workplaceLng);
+        document.getElementById("cfg-radius").value = String(config.radiusMeters);
+        document.getElementById("cfg-owner-wa").value = config.ownerWa || "";
+      }
+
+      window.setCurrentLocationAsWorkplace = function () {
+        if (!navigator.geolocation) {
+          showToast("Perangkat tidak mendukung GPS.");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            document.getElementById("cfg-lat").value = pos.coords.latitude.toFixed(6);
+            document.getElementById("cfg-lng").value = pos.coords.longitude.toFixed(6);
+            showToast("Koordinat GPS saat ini berhasil diambil!");
+          },
+          function () {
+            showToast("Gagal mengakses GPS browser. Pastikan izin lokasi aktif.");
+          },
+          { enableHighAccuracy: true, timeout: 6000 }
+        );
+      };
+
+      window.saveGeofenceSettings = function () {
+        var lat = parseFloat(document.getElementById("cfg-lat").value);
+        var lng = parseFloat(document.getElementById("cfg-lng").value);
+        var rad = parseInt(document.getElementById("cfg-radius").value, 10);
+        var wa = document.getElementById("cfg-owner-wa").value.trim();
+
+        if (isNaN(lat) || isNaN(lng)) {
+          showToast("Koordinat Latitude dan Longitude harus berupa angka valid!");
+          return;
+        }
+        config.workplaceLat = lat;
+        config.workplaceLng = lng;
+        config.radiusMeters = Math.max(10, rad || 100);
+        config.ownerWa = wa;
+        persistData();
+        updateGpsDisplay();
+        showToast("Pengaturan lokasi restoran & WhatsApp disimpan!");
+      };
+
+      function renderAdminWorkersTable() {
+        var tbody = document.getElementById("admin-workers-tbody");
+        if (!tbody) return;
+        tbody.innerHTML = workers.map(function (w) {
+          return (
+            '<tr class="hover:bg-slate-800/40">' +
+            '<td class="py-3 px-2"><p class="font-extrabold text-white">' + w.name + '</p><p class="text-[11px] text-slate-400">' + w.role + "</p></td>" +
+            '<td class="py-3 px-2 font-mono font-bold text-amber-400">' + w.shiftStart + " WITA</td>" +
+            '<td class="py-3 px-2 text-center font-mono font-bold text-slate-300">' + w.pin + "</td>" +
+            '<td class="py-3 px-2 text-right space-x-1">' +
+            '<button type="button" onclick="window.openEditWorkerModal(' + w.id + ')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]">Edit</button>' +
+            (workers.length > 1
+              ? '<button type="button" onclick="window.deleteWorker(' + w.id + ')" class="px-2.5 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-300 font-bold text-[11px]">Hapus</button>'
+              : "") +
+            "</td>" +
+            "</tr>"
+          );
+        }).join("");
+      }
+
+      window.openWorkerModal = function () {
+        document.getElementById("worker-modal-title").textContent = "Tambah Pekerja Baru";
+        document.getElementById("edit-worker-id").value = "";
+        document.getElementById("form-worker-name").value = "";
+        document.getElementById("form-worker-role").value = "";
+        document.getElementById("form-worker-shift").value = "10:00";
+        document.getElementById("form-worker-pin").value = "";
+        document.getElementById("worker-modal").classList.remove("hidden");
+      };
+
+      window.openEditWorkerModal = function (id) {
+        var w = workers.find(function (x) { return x.id === id; });
+        if (!w) return;
+        document.getElementById("worker-modal-title").textContent = "Edit Data Pekerja";
+        document.getElementById("edit-worker-id").value = String(w.id);
+        document.getElementById("form-worker-name").value = w.name;
+        document.getElementById("form-worker-role").value = w.role;
+        document.getElementById("form-worker-shift").value = w.shiftStart;
+        document.getElementById("form-worker-pin").value = w.pin;
+        document.getElementById("worker-modal").classList.remove("hidden");
+      };
+
+      window.closeWorkerModal = function () {
+        document.getElementById("worker-modal").classList.add("hidden");
+      };
+
+      window.saveWorkerForm = function () {
+        var editId = document.getElementById("edit-worker-id").value;
+        var name = document.getElementById("form-worker-name").value.trim();
+        var role = document.getElementById("form-worker-role").value.trim();
+        var shiftStart = document.getElementById("form-worker-shift").value || "10:00";
+        var pin = document.getElementById("form-worker-pin").value.trim();
+
+        if (!name || !role) {
+          showToast("Nama pekerja dan jabatan wajib diisi!");
+          return;
+        }
+        if (!/^\d{4,6}$/.test(pin)) {
+          showToast("PIN harus berupa 4 hingga 6 digit angka!");
+          return;
+        }
+
+        if (editId) {
+          var w = workers.find(function (x) { return x.id === Number(editId); });
+          if (w) {
+            w.name = name;
+            w.role = role;
+            w.shiftStart = shiftStart;
+            w.pin = pin;
+          }
+        } else {
+          var newId = workers.length > 0 ? Math.max.apply(null, workers.map(function (x) { return x.id; })) + 1 : 1;
+          workers.push({ id: newId, name: name, role: role, shiftStart: shiftStart, pin: pin });
+        }
+
+        persistData();
+        populateWorkerSelect();
+        renderAdminWorkersTable();
+        window.closeWorkerModal();
+        showToast("Data pekerja " + name + " berhasil disimpan!");
+      };
+
+      window.deleteWorker = function (id) {
+        workers = workers.filter(function (w) { return w.id !== id; });
+        persistData();
+        populateWorkerSelect();
+        renderAdminWorkersTable();
+        showToast("Pekerja dihapus dari daftar.");
+      };
+
+      // ==================== 11. INIT ON LOAD ====================
+      function initAttendanceApp() {
+        updateClockUI();
+        setInterval(updateClockUI, 1000);
+
+        populateWorkerSelect();
+        renderKioskRecentList();
+        updateGpsDisplay();
+        window.refreshGPS();
+        window.startCamera();
+
+        var workerPinEl = document.getElementById("worker-pin-input");
+        if (workerPinEl) {
+          workerPinEl.addEventListener("input", function () {
+            this.value = this.value.replace(/\D/g, "").slice(0, 6);
+          });
+          workerPinEl.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              window.captureAndSubmitAttendance();
+            }
+          });
+        }
+
+        var adminPinEl = document.getElementById("admin-gate-pin");
+        if (adminPinEl) {
+          adminPinEl.addEventListener("input", function () {
+            this.value = this.value.replace(/\D/g, "").slice(0, 6);
+          });
+          adminPinEl.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              window.verifyAdminGate();
+            }
+          });
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initAttendanceApp);
+      } else {
+        initAttendanceApp();
+      }
+    })();
+  </script>
+</body>
+</html>

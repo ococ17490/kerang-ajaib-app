@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>NEBULA — AI Video Production Studio</title>
+<meta name="description" content="Dark-mode control room for AI video production: kanban pipeline, agent roster, prompt library and batch content calendar." />
+<meta name="theme-color" content="#07080d" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='1' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%2307080d'/%3E%3Cpath d='M8 22V10l16 12V10' fill='none' stroke='url(%23g)' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/tokens.css" />
+<link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/layout.css" />
+<link rel="stylesheet" href="css/components.css" />
+<link rel="stylesheet" href="css/modules.css" />
+<link rel="stylesheet" href="css/studio.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <div class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 19V5l16 14V5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="brand__text">
+        <strong>NEBULA</strong>
+        <span>Studio Control Room</span>
+      </div>
+      <button class="icon-btn sidebar__close" id="sidebarClose" aria-label="Close navigation">
+        <svg viewBox="0 0 24 24" class="i"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav__item is-active" data-view="dashboard" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg></span>
+        <span class="nav__label">Dashboard</span>
+        <span class="nav__badge" data-badge="dashboard">—</span>
+      </button>
+      <button class="nav__item" data-view="floor" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>
+        <span class="nav__label">Studio Floor</span>
+        <span class="nav__badge" data-badge="floor">—</span>
+      </button>
+      <button class="nav__item" data-view="render" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg></span>
+        <span class="nav__label">Auto-Render Studio</span>
+        <span class="nav__badge" data-badge="render">—</span>
+      </button>
+      <button class="nav__item" data-view="pipeline" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"/></svg></span>
+        <span class="nav__label">Pipeline</span>
+        <span class="nav__badge" data-badge="pipeline">0</span>
+      </button>
+      <button class="nav__item" data-view="agents" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-3.3 3.6-6 8-6s8 2.7 8 6"/></svg></span>
+        <span class="nav__label">Agent Roster</span>
+        <span class="nav__badge" data-badge="agents">0</span>
+      </button>
+      <button class="nav__item" data-view="lore" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M5 4h9l5 5v11H5zM14 4v5h5M8 13h8M8 17h5"/><circle cx="9" cy="8" r="1.6"/></svg></span>
+        <span class="nav__label">Lore Bible</span>
+        <span class="nav__badge" data-badge="lore">0</span>
+      </button>
+      <button class="nav__item" data-view="library" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M5 4h9l5 5v11H5zM14 4v5h5M8 13h8M8 17h5"/></svg></span>
+        <span class="nav__label">Prompt Library</span>
+        <span class="nav__badge" data-badge="library">0</span>
+      </button>
+      <button class="nav__item" data-view="calendar" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M4 6h16v14H4zM4 10h16M9 4v4M15 4v4"/></svg></span>
+        <span class="nav__label">Content Calendar</span>
+        <span class="nav__badge" data-badge="calendar">0</span>
+      </button>
+      <button class="nav__item" data-view="vault" type="button">
+        <span class="nav__icon"><svg viewBox="0 0 24 24" class="i"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg></span>
+        <span class="nav__label">Security Vault</span>
+        <span class="nav__badge" data-badge="vault">—</span>
+      </button>
+    </nav>
+
+    <div class="sidebar__section">
+      <p class="sidebar__title">Render farm</p>
+      <div class="meter" data-meter="gpu">
+        <div class="meter__row"><span>GPU cluster</span><b data-meter-val="gpu">0%</b></div>
+        <div class="meter__track"><i data-meter-bar="gpu"></i></div>
+      </div>
+      <div class="meter" data-meter="queue">
+        <div class="meter__row"><span>Queue depth</span><b data-meter-val="queue">0</b></div>
+        <div class="meter__track"><i data-meter-bar="queue"></i></div>
+      </div>
+    </div>
+
+    <div class="sidebar__footer">
+      <div class="user-chip">
+        <span class="avatar avatar--sm" data-initials="RX">RX</span>
+        <span class="user-chip__meta"><b>Rin Xavier</b><small>Studio lead</small></span>
+      </div>
+      <button class="btn btn--ghost btn--sm" id="resetDemo" type="button" title="Restore the seeded demo data">
+        <svg viewBox="0 0 24 24" class="i"><path d="M20 11A8 8 0 105.6 6.3M20 5v6h-6"/></svg>
+        Reset demo data
+      </button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn topbar__burger" id="burger" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24" class="i"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+
+      <div class="topbar__head">
+        <h1 id="viewTitle">Pipeline</h1>
+        <p id="viewSubtitle">Move a production through the five-stage assembly line.</p>
+      </div>
+
+      <div class="topbar__actions">
+        <div class="search-wrap">
+          <div class="search">
+            <svg viewBox="0 0 24 24" class="i"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+            <input id="globalSearch" type="search" placeholder="Search cards, agents, prompts…" aria-label="Search everything" autocomplete="off" />
+            <kbd>/</kbd>
+          </div>
+          <div class="search-results" id="searchResults" hidden></div>
+        </div>
+        <button class="btn btn--ghost btn--icon" id="autoPilot" type="button" title="1-click auto-pilot sprint (Vela)" aria-label="Run auto-pilot sprint">
+          <svg viewBox="0 0 24 24" class="i"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>
+        </button>
+        <button class="btn btn--ghost btn--icon" id="execReport" type="button" title="Executive report & analytics" aria-label="Executive report">
+          <svg viewBox="0 0 24 24" class="i"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>
+        </button>
+        <button class="btn btn--ghost btn--icon" id="studioBackup" type="button" title="Backup & restore workspace (.json)" aria-label="Backup and restore workspace">
+          <svg viewBox="0 0 24 24" class="i"><path d="M5 5h11l3 3v11H5zM8 5v5h8V5M9 19v-5h6v5"/></svg>
+        </button>
+        <button class="btn btn--ghost btn--icon" id="apiSettings" type="button" title="Live model engine & API keys" aria-label="Live model engine and API keys">
+          <svg viewBox="0 0 24 24" class="i"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.4M12 18.6V21M4.2 7.5l2 1.2M17.8 15.3l2 1.2M4.2 16.5l2-1.2M17.8 8.7l2-1.2"/></svg>
+          <span class="engine-dot" id="engineDot" data-mode="offline" aria-hidden="true"></span>
+        </button>
+        <button class="btn btn--ghost btn--icon" id="themeToggle" type="button" title="Toggle theme" aria-label="Toggle theme">
+          <svg viewBox="0 0 24 24" class="i i--moon"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 105.5 15.4 8.5 8.5 0 005-4.9z"/></svg>
+          <svg viewBox="0 0 24 24" class="i i--sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M19.1 4.9l-1.5 1.5M6.4 17.6l-1.5 1.5"/></svg>
+        </button>
+        <button class="btn btn--magic" id="newProduction" type="button" title="Generate a whole production from one topic">
+          <svg viewBox="0 0 24 24" class="i"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
+          <span class="topbar__cta-label">Topic → Production</span>
+        </button>
+        <button class="btn btn--primary" id="quickAdd" type="button">
+          <svg viewBox="0 0 24 24" class="i"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="view" id="view-dashboard" data-view-panel="dashboard">
+      <div class="dash" id="dash"></div>
+    </div>
+
+    <div class="view" id="view-floor" data-view-panel="floor" hidden>
+      <section class="panel floor-panel">
+        <div class="toolbar">
+          <div class="floor-stats">
+            <span class="floor-stat"><b class="num" data-floor="online">0</b><small>agents on floor</small></span>
+            <span class="floor-stat"><b class="num" data-floor="busy">0</b><small>busy</small></span>
+            <span class="floor-stat"><b class="num" data-floor="cards">0</b><small>cards in flight</small></span>
+            <span class="floor-stat"><b class="num" data-floor="runs">0</b><small>runs generated</small></span>
+            <span class="floor-stat"><b class="num" data-floor="sprints">0</b><small>auto-pilot sprints</small></span>
+          </div>
+          <div class="toolbar__spacer"></div>
+          <button class="btn btn--ghost btn--sm is-on" id="floorMotion" type="button" aria-pressed="true">
+            <svg viewBox="0 0 24 24" class="i"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg><span>Motion on</span>
+          </button>
+          <button class="btn btn--ghost btn--sm" id="floorGoal" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M4 6h16v14H4zM4 10h16M9 4v4M15 4v4"/></svg> Weekly goal
+          </button>
+          <button class="btn btn--ghost btn--sm" id="floorExec" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg> Executive report
+          </button>
+          <button class="btn btn--magic btn--sm" id="floorAutoPilot" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg> Auto-pilot sprint
+          </button>
+          <button class="btn btn--primary btn--sm" id="floorRun" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M6 4l10 8-10 8z"/></svg> Simulate shift
+          </button>
+        </div>
+        <div class="floor-wrap">
+          <div class="floor-host" id="floor"></div>
+          <aside class="floor-rail" aria-label="Live handoffs">
+            <h3>Live handoffs</h3>
+            <ul class="floor-log" id="floorLog"></ul>
+            <p class="floor-hint">Click any workstation to open that agent. Bubbles show the card they are working on right now.</p>
+          </aside>
+        </div>
+      </section>
+    </div>
+
+    <div class="view" id="view-render" data-view-panel="render" hidden>
+      <section class="panel render-panel">
+        <div class="rs-host" id="renderStudio"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-pipeline" data-view-panel="pipeline">
+      <section class="panel board-panel">
+        <div class="toolbar">
+          <div class="chips" id="pipelineFilters" role="group" aria-label="Filter pipeline by agent"></div>
+          <div class="toolbar__spacer"></div>
+          <div class="seg" role="group" aria-label="Sort pipeline">
+            <button class="seg__btn is-active" data-sort="manual" type="button">Manual</button>
+            <button class="seg__btn" data-sort="priority" type="button">Priority</button>
+            <button class="seg__btn" data-sort="due" type="button">Due date</button>
+          </div>
+          <button class="btn btn--ghost btn--sm" id="advanceSprint" type="button" title="Simulate one production hour">
+            <svg viewBox="0 0 24 24" class="i"><path d="M6 4l10 8-10 8z"/></svg> Run sprint
+          </button>
+        </div>
+        <div class="board" id="board"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-agents" data-view-panel="agents" hidden>
+      <section class="panel">
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="Agent workload">
+            <button class="seg__btn is-active" data-agentfilter="all" type="button">All</button>
+            <button class="seg__btn" data-agentfilter="online" type="button">Online</button>
+            <button class="seg__btn" data-agentfilter="busy" type="button">Busy</button>
+            <button class="seg__btn" data-agentfilter="idle" type="button">Idle</button>
+          </div>
+          <div class="toolbar__spacer"></div>
+          <button class="btn btn--ghost btn--sm" id="addAgent" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M12 5v14M5 12h14"/></svg> Deploy agent
+          </button>
+        </div>
+        <div class="roster" id="roster"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-lore" data-view-panel="lore" hidden>
+      <section class="panel">
+        <div class="lore-host" id="loreHost"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-library" data-view-panel="library" hidden>
+      <section class="panel">
+        <div class="libtabs" id="libTabs" role="tablist" aria-label="Library sections"></div>
+        <div class="toolbar toolbar--wrap" id="libFilterBar">
+          <div class="chips chips--scroll" id="libTags" role="group" aria-label="Filter prompts by tag"></div>
+          <div class="toolbar__spacer"></div>
+          <div class="field field--inline">
+            <label for="libSort">Sort</label>
+            <select id="libSort">
+              <option value="pinned">Pinned first</option>
+              <option value="newest">Newest</option>
+              <option value="name">Name A–Z</option>
+              <option value="uses">Most used</option>
+            </select>
+          </div>
+          <button class="btn btn--ghost btn--sm" id="copyAllPrompts" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M9 9h10v10H9zM5 15V5h10"/></svg> Copy batch
+          </button>
+          <button class="btn btn--primary btn--sm" id="newPrompt" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M12 5v14M5 12h14"/></svg> New prompt
+          </button>
+        </div>
+        <div class="composer" id="composer" hidden>
+          <div class="composer__grid">
+            <div class="field">
+              <label for="cName">Name</label>
+              <input id="cName" placeholder="Hero reveal — golden hour" />
+            </div>
+            <div class="field">
+              <label for="cModel">Target model</label>
+              <select id="cModel">
+                <option>Runway Gen-4</option><option>Google Veo 3</option><option>Pika 2.2</option>
+                <option>Kling 2.1</option><option>Luma Dream Machine</option><option>Midjourney v7</option>
+                <option>ElevenLabs v3</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cSeed">Character seed</label>
+              <input id="cSeed" placeholder="SEED-7741-NAI" />
+            </div>
+            <div class="field">
+              <label for="cTags">Tags <small>comma separated</small></label>
+              <input id="cTags" placeholder="cinematic, character, neon" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="cBody">Prompt body</label>
+            <textarea id="cBody" rows="5" placeholder="Describe the shot, camera, lighting, wardrobe, mood and negative terms…"></textarea>
+          </div>
+          <div class="composer__foot">
+            <span class="hint" id="composerStats">0 chars · 0 est. tokens</span>
+            <div class="composer__actions">
+              <button class="btn btn--ghost btn--sm" id="composerCancel" type="button">Cancel</button>
+              <button class="btn btn--primary btn--sm" id="composerSave" type="button">Save to library</button>
+            </div>
+          </div>
+        </div>
+        <div class="library" id="library"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-calendar" data-view-panel="calendar" hidden>
+      <section class="panel">
+        <div class="toolbar toolbar--cal">
+          <div class="calnav">
+            <button class="icon-btn" id="calPrev" type="button" aria-label="Previous month"><svg viewBox="0 0 24 24" class="i"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <strong id="calLabel">—</strong>
+            <button class="icon-btn" id="calNext" type="button" aria-label="Next month"><svg viewBox="0 0 24 24" class="i"><path d="M9 5l7 7-7 7"/></svg></button>
+            <button class="btn btn--ghost btn--sm" id="calToday" type="button">Today</button>
+          </div>
+          <div class="toolbar__spacer"></div>
+          <div class="chips" id="platformFilters" role="group" aria-label="Filter by platform"></div>
+          <div class="seg" role="group" aria-label="Calendar layout">
+            <button class="seg__btn is-active" data-calmode="grid" type="button">Month</button>
+            <button class="seg__btn" data-calmode="batch" type="button">Batch list</button>
+          </div>
+          <button class="btn btn--ghost btn--sm" id="exportICS" type="button">
+            <svg viewBox="0 0 24 24" class="i"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 18h14"/></svg> Export .ics
+          </button>
+        </div>
+        <div id="calBody"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-vault" data-view-panel="vault" hidden>
+      <section class="panel">
+        <div class="vault-host" id="securityVault"></div>
+      </section>
+    </div>
+
+  </main>
+</div>
+
+<!-- ============ MOBILE TAB BAR ============ -->
+<nav class="tabbar" id="tabbar" aria-label="Mobile navigation">
+  <button class="tabbar__btn is-active" data-view="dashboard" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span>Home</span></button>
+  <button class="tabbar__btn" data-view="floor" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span>Floor</span></button>
+  <button class="tabbar__btn" data-view="render" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg><span>Render</span></button>
+  <button class="tabbar__btn" data-view="pipeline" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"/></svg><span>Pipeline</span></button>
+  <button class="tabbar__btn" data-view="agents" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-3.3 3.6-6 8-6s8 2.7 8 6"/></svg><span>Agents</span></button>
+  <button class="tabbar__btn" data-view="lore" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M5 4h9l5 5v11H5zM14 4v5h5M8 13h8M8 17h5"/></svg><span>Lore</span></button>
+  <button class="tabbar__btn" data-view="library" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M5 4h9l5 5v11H5zM14 4v5h5"/></svg><span>Library</span></button>
+  <button class="tabbar__btn" data-view="calendar" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M4 6h16v14H4zM4 10h16M9 4v4M15 4v4"/></svg><span>Calendar</span></button>
+  <button class="tabbar__btn" data-view="vault" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg><span>Vault</span></button>
+</nav>
+
+<!-- ============ MODAL + TOASTS ============ -->
+<div class="modal-root" id="modalRoot" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
